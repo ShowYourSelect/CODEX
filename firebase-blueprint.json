@@ -1,0 +1,171 @@
+{
+  "entities": {
+    "UserCodexSettings": {
+      "title": "UserCodexSettings",
+      "description": "Personal preferences and seeding status for the user's private Codex.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "theme": {
+          "type": "string",
+          "description": "Active color theme.",
+          "enum": ["dark", "light"]
+        },
+        "fontStyle": {
+          "type": "string",
+          "description": "Global reading typography style.",
+          "enum": ["serif", "sans", "manifesto"]
+        },
+        "seeded": {
+          "type": "boolean",
+          "description": "Whether initial starter chapters and principles have been provisioned."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when settings were created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when settings were last updated."
+        }
+      },
+      "required": ["uid", "theme", "fontStyle", "seeded", "createdAt", "updatedAt"]
+    },
+    "Chapter": {
+      "title": "Chapter",
+      "description": "A situational section in the user's personal Codex.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Document identifier.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Chapter title.",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "subtitle": {
+          "type": "string",
+          "description": "Brief situational description.",
+          "minLength": 0,
+          "maxLength": 280
+        },
+        "order": {
+          "type": "number",
+          "description": "Sort order index."
+        },
+        "fontStyleOverride": {
+          "type": "string",
+          "description": "Per-chapter typography style override or inherit.",
+          "enum": ["inherit", "serif", "sans", "manifesto"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last modification."
+        }
+      },
+      "required": ["id", "ownerId", "title", "subtitle", "order", "fontStyleOverride", "createdAt", "updatedAt"]
+    },
+    "Principle": {
+      "title": "Principle",
+      "description": "A principle or advice card inside a Codex chapter.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Document identifier.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chapterId": {
+          "type": "string",
+          "description": "Parent chapter ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Short principle headline.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "body": {
+          "type": "string",
+          "description": "Main advice prose (supports pasted AI texts and personal edits).",
+          "minLength": 1,
+          "maxLength": 12000
+        },
+        "quickPhrase": {
+          "type": "string",
+          "description": "Optional one-click copy response phrase.",
+          "minLength": 0,
+          "maxLength": 600
+        },
+        "order": {
+          "type": "number",
+          "description": "Sort order index within the chapter."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last modification."
+        }
+      },
+      "required": ["id", "ownerId", "chapterId", "title", "body", "quickPhrase", "order", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserCodexSettings" },
+      "description": "Private Codex settings for the authenticated user."
+    },
+    "/users/{userId}/chapters/{chapterId}": {
+      "schema": { "$ref": "#/entities/Chapter" },
+      "description": "Situational chapters owned strictly by userId."
+    },
+    "/users/{userId}/principles/{principleId}": {
+      "schema": { "$ref": "#/entities/Principle" },
+      "description": "Principles and quick-copy phrases owned strictly by userId."
+    }
+  }
+}

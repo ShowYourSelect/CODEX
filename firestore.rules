@@ -1,0 +1,206 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Validation Blueprints
+    function isValidUserSettings(data, userId) {
+      return data.keys().hasAll(['uid', 'theme', 'fontStyle', 'seeded', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'theme', 'fontStyle', 'seeded', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.theme is string
+        && data.theme in ['dark', 'light']
+        && data.fontStyle is string
+        && data.fontStyle in ['serif', 'sans', 'manifesto']
+        && data.seeded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChapter(data, userId, chapterId) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'subtitle', 'order', 'fontStyleOverride', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'title', 'subtitle', 'order', 'fontStyleOverride', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == chapterId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 140
+        && data.subtitle is string
+        && data.subtitle.size() <= 280
+        && data.order is number
+        && data.order >= 0
+        && data.order <= 1000000
+        && data.fontStyleOverride is string
+        && data.fontStyleOverride in ['inherit', 'serif', 'sans', 'manifesto']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrinciple(data, userId, principleId) {
+      return data.keys().hasAll(['id', 'ownerId', 'chapterId', 'title', 'body', 'quickPhrase', 'order', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'chapterId', 'title', 'body', 'quickPhrase', 'order', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == principleId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.chapterId)
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.body is string
+        && data.body.size() >= 1
+        && data.body.size() <= 12000
+        && data.quickPhrase is string
+        && data.quickPhrase.size() <= 600
+        && data.order is number
+        && data.order >= 0
+        && data.order <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // User Codex Settings (/users/{userId})
+    match /users/{userId} {
+      allow list: if false;
+
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserSettings(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserSettings(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'fontStyle', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['fontStyle', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['seeded', 'updatedAt'])
+        );
+
+      allow delete: if false;
+
+      // Chapters (/users/{userId}/chapters/{chapterId})
+      match /chapters/{chapterId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(chapterId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(chapterId)
+          && isValidChapter(incoming(), userId, chapterId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(chapterId)
+          && isValidChapter(incoming(), userId, chapterId)
+          && existing().ownerId == request.auth.uid
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'fontStyleOverride', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['order', 'updatedAt'])
+          );
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(chapterId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // Principles (/users/{userId}/principles/{principleId})
+      match /principles/{principleId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(principleId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(principleId)
+          && isValidPrinciple(incoming(), userId, principleId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/chapters/$(incoming().chapterId))
+          && getAfter(/databases/$(database)/documents/users/$(userId)/chapters/$(incoming().chapterId)).data.ownerId == request.auth.uid;
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(principleId)
+          && isValidPrinciple(incoming(), userId, principleId)
+          && existing().ownerId == request.auth.uid
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/chapters/$(incoming().chapterId))
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'quickPhrase', 'chapterId', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['order', 'chapterId', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['order', 'updatedAt'])
+          );
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(principleId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

@@ -1,0 +1,64 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-serif-display: 'Cormorant Garamond', Georgia, serif;
+    --font-serif-body: 'Lora', Georgia, serif;
+    --font-sans-ui: 'Manrope', system-ui, -apple-system, sans-serif;
+    --font-manifesto: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans-ui);
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+.font-codex-serif-display {
+  font-family: var(--font-serif-display);
+}
+
+.font-codex-serif-body {
+  font-family: var(--font-serif-body);
+}
+
+.font-codex-sans {
+  font-family: var(--font-sans-ui);
+}
+
+.font-codex-manifesto {
+  font-family: var(--font-manifesto);
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 128, 0.25);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(128, 128, 128, 0.45);
+}
